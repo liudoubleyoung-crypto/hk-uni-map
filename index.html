@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>香港碩士院校選擇地圖 — HK Masters Map</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+<style>
+/* ====== Reset & Base ====== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --sidebar-width: 420px;
+  --bg-panel: #ffffff;
+  --text-primary: #1a1a2e;
+  --text-secondary: #555;
+  --border: #e0e0e0;
+  --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  --accent: #c8102e;
+}
+
+body {
+  font-family: "Microsoft YaHei", "PingFang HK", "Helvetica Neue", sans-serif;
+  overflow: hidden;
+  height: 100vh; width: 100vw;
+  background: #f5f5f5;
+}
+
+/* ====== Map ====== */
+#map { position: absolute; top:0; left:0; right:0; bottom:0; z-index:1; }
+
+/* ====== Language Switcher (top-right) ====== */
+#lang-switcher {
+  position: absolute; top: 16px; right: 16px; z-index: 1001;
+  display: flex; gap: 4px;
+  background: #fff; border-radius: 22px; padding: 3px;
+  box-shadow: var(--shadow);
+}
+
+.lang-btn {
+  border: none; background: transparent;
+  padding: 6px 13px; border-radius: 19px;
+  font-size: 0.78rem; font-weight: 600; cursor: pointer;
+  color: var(--text-secondary);
+  transition: all 0.2s;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.lang-btn:hover { color: var(--text-primary); background: #f5f5f5; }
+.lang-btn.active { background: var(--accent); color: #fff; }
+
+/* ====== Sidebar ====== */
+#sidebar {
+  position: absolute; top: 16px; left: 16px; bottom: 16px;
+  width: var(--sidebar-width); z-index: 1000;
+  background: var(--bg-panel); border-radius: 16px;
+  box-shadow: var(--shadow);
+  display: flex; flex-direction: column; overflow: hidden;
+  transition: transform 0.3s ease;
+}
+
+.sidebar-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.sidebar-header h1 {
+  font-size: 1.25rem; color: var(--text-primary);
+  display: flex; align-items: center; gap: 8px;
+}
+
+.sidebar-header h1 i { color: var(--accent); font-size: 1.05rem; }
+
+.sidebar-header .subtitle {
+  font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px;
+}
+
+.sidebar-body {
+  flex: 1; overflow-y: auto; padding: 0 20px 16px;
+}
+
+.sidebar-body::-webkit-scrollbar { width: 4px; }
+.sidebar-body::-webkit-scrollbar-thumb { background: #ccc; border-radius: 2px; }
+
+/* ====== Section Titles ====== */
+.section-title {
+  font-size: 0.82rem; font-weight: 700; color: var(--text-primary);
+  margin: 16px 0 10px;
+  display: flex; align-items: center; gap: 6px;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+
+.section-title i { font-size: 0.7rem; color: var(--accent); }
+
+/* ====== Ranking Table ====== */
+.ranking-table {
+  width: 100%; border-collapse: collapse; font-size: 0.76rem;
+}
+
+.ranking-table th {
+  background: #f8f8f8; padding: 8px 10px; text-align: left;
+  font-weight: 600; color: var(--text-secondary); cursor: pointer;
+  user-select: none; white-space: nowrap; border-bottom: 2px solid var(--border);
+}
+
+.ranking-table th .sort-icon { font-size: 0.6rem; margin-left: 4px; color: #bbb; }
+.ranking-table th.active .sort-icon { color: var(--accent); }
+
+.ranking-table td {
+  padding: 7px 10px; border-bottom: 1px solid #f0f0f0; vertical-align: middle;
+}
+
+.ranking-table tbody tr { cursor: pointer; transition: background 0.15s; }
+.ranking-table tbody tr:hover { background: #fafafa; }
+
+.ranking-table .rank-badge {
+  display: inline-block; min-width: 42px; padding: 4px 6px;
+  text-align: center; border-radius: 12px;
+  font-weight: 700; font-size: 0.7rem; color: #fff;
+}
+
+.rank-top10  { background: linear-gradient(135deg, #f5af19, #f12711); }
+.rank-top50  { background: linear-gradient(135deg, #11998e, #38ef7d); }
+.rank-top100 { background: linear-gradient(135deg, #2193b0, #6dd5ed); }
+.rank-top300 { background: linear-gradient(135deg, #667eea, #764ba2); }
+.rank-top600 { background: #8e9eab; }
+.rank-other  { background: #ccc; color: #666; }
+
+.uni-dot {
+  display: inline-block; width: 10px; height: 10px;
+  border-radius: 50%; margin-right: 6px; flex-shrink: 0;
+}
+
+.uni-name-cell { display: flex; align-items: center; font-weight: 600; }
+
+/* ====== Filter Chips ====== */
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.filter-chip {
+  padding: 5px 12px; border-radius: 20px;
+  border: 1.5px solid var(--border);
+  background: #fff; font-size: 0.73rem; cursor: pointer;
+  transition: all 0.2s; color: var(--text-secondary); white-space: nowrap;
+}
+
+.filter-chip:hover { border-color: var(--accent); color: var(--accent); }
+.filter-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ====== Uni List ====== */
+.uni-list { list-style: none; }
+.uni-list li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 10px; cursor: pointer;
+  transition: all 0.15s; border: 1.5px solid transparent; margin-bottom: 3px;
+}
+
+.uni-list li:hover { background: #fafafa; border-color: #eee; }
+.uni-list li.dimmed { opacity: 0.35; }
+
+.uni-list .uni-color {
+  width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0;
+}
+.uni-list .uni-info { flex: 1; min-width: 0; }
+.uni-list .uni-info .zh { font-size: 0.8rem; font-weight: 600; color: var(--text-primary); }
+.uni-list .uni-info .en { font-size: 0.66rem; color: #999; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.uni-list .uni-rank { font-size: 0.7rem; color: #999; white-space: nowrap; }
+.uni-list .uni-mtr  { font-size: 0.63rem; color: #bbb; display:none; }
+
+/* ====== Legend ====== */
+.legend-list { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.legend-item {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 0.7rem; color: var(--text-secondary);
+}
+.legend-line { width: 22px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+
+/* ====== Mobile Toggle ====== */
+#sidebar-toggle {
+  display: none; position: absolute; top: 12px; left: 12px; z-index: 1001;
+  width: 40px; height: 40px; border-radius: 50%;
+  background: #fff; border: none; box-shadow: var(--shadow);
+  font-size: 1.1rem; cursor: pointer; color: var(--text-primary);
+}
+
+/* ====== Leaflet Popup Overrides ====== */
+.leaflet-popup-content-wrapper {
+  border-radius: 14px !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12) !important;
+  padding: 0 !important;
+}
+
+.leaflet-popup-content { margin: 0 !important; min-width: 270px; }
+.leaflet-popup-close-button { top: 12px !important; right: 12px !important; color: #999 !important; }
+
+.popup-card { padding: 18px; }
+
+.popup-card .pc-header {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+}
+
+.popup-card .pc-badge {
+  padding: 4px 14px; border-radius: 16px;
+  font-size: 0.9rem; font-weight: 700; color: #fff; flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.popup-card .pc-name-zh { font-size: 0.95rem; font-weight: 700; color: var(--text-primary); }
+.popup-card .pc-name-en { font-size: 0.7rem; color: #999; }
+
+.popup-card .pc-row {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 0.76rem; color: var(--text-secondary); margin-bottom: 5px;
+}
+
+.popup-card .pc-row i { width: 16px; text-align: center; color: var(--accent); font-size: 0.68rem; }
+
+.popup-card .pc-row .rank-change-up { color: #11998e; font-weight: 600; margin-left: 4px; font-size:0.7rem; }
+
+.popup-card .pc-strengths {
+  display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;
+}
+
+.popup-card .pc-tag {
+  padding: 2px 10px; border-radius: 12px;
+  background: #fef0f0; color: var(--accent);
+  font-size: 0.68rem; font-weight: 500;
+}
+
+.popup-card .pc-link {
+  display: inline-block; margin-top: 8px;
+  font-size: 0.73rem; color: var(--accent);
+  text-decoration: none; font-weight: 600;
+}
+.popup-card .pc-link:hover { text-decoration: underline; }
+
+/* ====== Responsive ====== */
+@media (max-width: 768px) {
+  #sidebar {
+    left: 0; top: auto; bottom: 0; width: 100%; height: 48vh;
+    border-radius: 16px 16px 0 0;
+    transform: translateY(calc(100% - 50px));
+  }
+
+  #sidebar.open { transform: translateY(0); }
+
+  #sidebar-toggle { display: flex; align-items: center; justify-content: center; top: auto; bottom: 16px; }
+
+  #lang-switcher { top: 10px; right: 10px; }
+
+  .sidebar-header { padding: 12px 20px 10px; }
+  .sidebar-header h1 { font-size: 1.05rem; }
+
+  .ranking-table { font-size: 0.7rem; }
+  .ranking-table th, .ranking-table td { padding: 5px 8px; }
+}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- Language Switcher -->
+<div id="lang-switcher">
+  <button class="lang-btn" data-lang="en">EN</button>
+  <button class="lang-btn active" data-lang="zh-Hant">繁</button>
+  <button class="lang-btn" data-lang="zh-Hans">简</button>
+</div>
+
+<button id="sidebar-toggle" title="Toggle Panel"><i class="fa-solid fa-bars"></i></button>
+
+<!-- Sidebar -->
+<div id="sidebar">
+  <div class="sidebar-header">
+    <h1><i class="fa-solid fa-graduation-cap"></i><span id="s-title">香港碩士院校地圖</span></h1>
+    <div class="subtitle" id="s-subtitle">QS 2027 排名 · 港鐵路線 · 強勢專業</div>
+  </div>
+  <div class="sidebar-body">
+    <!-- Ranking -->
+    <div class="section-title"><i class="fa-solid fa-trophy"></i><span id="s-rank-title">QS 世界排名 2027</span></div>
+    <table class="ranking-table" id="ranking-table">
+      <thead>
+        <tr>
+          <th data-sort="rank"><span id="s-th-rank">排名</span> <span class="sort-icon"><i class="fa-solid fa-sort"></i></span></th>
+          <th data-sort="name"><span id="s-th-name">院校</span></th>
+          <th data-sort="change"><span id="s-th-change">變化</span></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+
+    <!-- Filter -->
+    <div class="section-title"><i class="fa-solid fa-filter"></i><span id="s-filter-title">學科領域篩選</span></div>
+    <div class="filter-chips" id="filter-chips"></div>
+
+    <!-- Uni List -->
+    <div class="section-title"><i class="fa-solid fa-building-columns"></i><span id="s-list-title">院校列表</span></div>
+    <ul class="uni-list" id="uni-list"></ul>
+
+    <!-- Legend -->
+    <div class="section-title"><i class="fa-solid fa-train-subway"></i><span id="s-legend-title">港鐵路線圖例</span></div>
+    <ul class="legend-list" id="legend-list"></ul>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// ============================================================
+// I18N SYSTEM
+// ============================================================
+const I18N = {
+  'zh-Hant': {
+    title: '香港碩士院校地圖',
+    subtitle: 'QS 2027 排名 · 港鐵路線 · 強勢專業',
+    rankTitle: 'QS 世界排名 2027',
+    filterTitle: '學科領域篩選',
+    listTitle: '院校列表',
+    legendTitle: '港鐵路線圖例',
+    thRank: '排名',
+    thName: '院校',
+    thChange: '變化',
+    rank: '排名',
+    worldRank: 'QS 2027 世界排名',
+    strengths: '強勢專業',
+    visitWebsite: '訪問官網',
+    all: '全部',
+    business: '商科',
+    engineering: '工程',
+    science: '理科',
+    socialScience: '社科',
+    arts: '人文藝術',
+    medicine: '醫學',
+    law: '法律',
+    education: '教育',
+    media: '傳媒',
+    unranked: '未排名',
+    firstTime: '首次上榜',
+    new: '新上榜',
+    held: '持平',
+    up: '↑',
+    down: '↓',
+    nearStation: '近',
+    categories: ['all','business','engineering','science','socialScience','arts','medicine','law','education','media']
+  },
+  'zh-Hans': {
+    title: '香港硕士院校地图',
+    subtitle: 'QS 2027 排名 · 港铁路线 · 强势专业',
+    rankTitle: 'QS 世界排名 2027',
+    filterTitle: '学科领域筛选',
+    listTitle: '院校列表',
+    legendTitle: '港铁路线图例',
+    thRank: '排名',
+    thName: '院校',
+    thChange: '变化',
+    rank: '排名',
+    worldRank: 'QS 2027 世界排名',
+    strengths: '强势专业',
+    visitWebsite: '访问官网',
+    all: '全部',
+    business: '商科',
+    engineering: '工程',
+    science: '理科',
+    socialScience: '社科',
+    arts: '人文艺术',
+    medicine: '医学',
+    law: '法律',
+    education: '教育',
+    media: '传媒',
+    unranked: '未排名',
+    firstTime: '首次上榜',
+    new: '新上榜',
+    held: '持平',
+    up: '↑',
+    down: '↓',
+    nearStation: '近',
+    categories: ['all','business','engineering','science','socialScience','arts','medicine','law','education','media']
+  },
+  en: {
+    title: 'HK Masters Map',
+    subtitle: 'QS 2027 Rankings · MTR Lines · Top Programs',
+    rankTitle: 'QS World Rankings 2027',
+    filterTitle: 'Filter by Discipline',
+    listTitle: 'Universities',
+    legendTitle: 'MTR Line Legend',
+    thRank: 'Rank',
+    thName: 'University',
+    thChange: 'Change',
+    rank: 'Rank',
+    worldRank: 'QS 2027 World Ranking',
+    strengths: 'Key Strengths',
+    visitWebsite: 'Visit Website',
+    all: 'All',
+    business: 'Business',
+    engineering: 'Engineering',
+    science: 'Science',
+    socialScience: 'Social Science',
+    arts: 'Arts & Humanities',
+    medicine: 'Medicine',
+    law: 'Law',
+    education: 'Education',
+    media: 'Media & Comm.',
+    unranked: 'Unranked',
+    firstTime: 'First Time Ranked',
+    new: 'New Entry',
+    held: 'Held',
+    up: '↑',
+    down: '↓',
+    nearStation: 'Near',
+    categories: ['all','business','engineering','science','socialScience','arts','medicine','law','education','media']
+  }
+};
+
+let currentLocale = localStorage.getItem('hk-uni-map-locale') || 'zh-Hant';
+
+function t(key) { return I18N[currentLocale][key] || key; }
+
+// ============================================================
+// UNIVERSITY DATA (QS 2027)
+// ============================================================
+const UNIVERSITIES = [
+  {
+    id: 'hku',
+    name: {
+      'zh-Hant': '香港大學', 'zh-Hans': '香港大学',
+      en: 'The University of Hong Kong'
+    },
+    short: { 'zh-Hant': '港大', 'zh-Hans': '港大', en: 'HKU' },
+    lat: 22.2840, lng: 114.1376,
+    rankings: { qsWorld: 11, qsYear: 2027, change: 0, changeTextKey: 'held' },
+    strengths: {
+      'zh-Hant': ['醫學', '法律', '建築', '牙醫學', '經濟與金融'],
+      'zh-Hans': ['医学', '法律', '建筑', '牙医学', '经济与金融'],
+      en: ['Medicine', 'Law', 'Architecture', 'Dentistry', 'Economics & Finance']
+    },
+    categories: ['medicine','law','socialScience','business'],
+    mtrStation: {
+      'zh-Hant': '香港大學站', 'zh-Hans': '香港大学站',
+      en: 'HKU Station'
+    },
+    mtrLineKey: 'island',
+    website: 'https://www.hku.hk/',
+    color: '#006747'
+  },
+  {
+    id: 'cuhk',
+    name: {
+      'zh-Hant': '香港中文大學', 'zh-Hans': '香港中文大学',
+      en: 'The Chinese University of Hong Kong'
+    },
+    short: { 'zh-Hant': '中大', 'zh-Hans': '中大', en: 'CUHK' },
+    lat: 22.4195, lng: 114.2063,
+    rankings: { qsWorld: 18, qsYear: 2027, change: 14, changeTextKey: 'up' },
+    strengths: {
+      'zh-Hant': ['商科', '醫學', '計算機科學', '社會學', '翻譯'],
+      'zh-Hans': ['商科', '医学', '计算机科学', '社会学', '翻译'],
+      en: ['Business', 'Medicine', 'Computer Science', 'Sociology', 'Translation']
+    },
+    categories: ['business','medicine','engineering','science','socialScience','arts'],
+    mtrStation: {
+      'zh-Hant': '大學站', 'zh-Hans': '大学站',
+      en: 'University Station'
+    },
+    mtrLineKey: 'east-rail',
+    website: 'https://www.cuhk.edu.hk/',
+    color: '#8B3A8B'
+  },
+  {
+    id: 'hkust',
+    name: {
+      'zh-Hant': '香港科技大學', 'zh-Hans': '香港科技大学',
+      en: 'The Hong Kong University of Science and Technology'
+    },
+    short: { 'zh-Hant': '科大', 'zh-Hans': '科大', en: 'HKUST' },
+    lat: 22.3364, lng: 114.2657,
+    rankings: { qsWorld: 33, qsYear: 2027, change: 11, changeTextKey: 'up' },
+    strengths: {
+      'zh-Hant': ['計算機科學', '電子工程', '金融', '機械工程', '數據科學'],
+      'zh-Hans': ['计算机科学', '电子工程', '金融', '机械工程', '数据科学'],
+      en: ['Computer Science', 'Electronic Eng.', 'Finance', 'Mechanical Eng.', 'Data Science']
+    },
+    categories: ['engineering','science','business'],
+    mtrStation: {
+      'zh-Hant': '坑口站／寶琳站', 'zh-Hans': '坑口站／宝琳站',
+      en: 'Hang Hau / Po Lam Station'
+    },
+    mtrLineKey: 'tko',
+    website: 'https://www.ust.hk/',
+    color: '#003399'
+  },
+  {
+    id: 'polyu',
+    name: {
+      'zh-Hant': '香港理工大學', 'zh-Hans': '香港理工大学',
+      en: 'The Hong Kong Polytechnic University'
+    },
+    short: { 'zh-Hant': '理大', 'zh-Hans': '理大', en: 'PolyU' },
+    lat: 22.3045, lng: 114.1798,
+    rankings: { qsWorld: 50, qsYear: 2027, change: 4, changeTextKey: 'up' },
+    strengths: {
+      'zh-Hant': ['酒店管理', '設計', '土木工程', '護理學', '商業管理'],
+      'zh-Hans': ['酒店管理', '设计', '土木工程', '护理学', '商业管理'],
+      en: ['Hospitality Mgmt', 'Design', 'Civil Engineering', 'Nursing', 'Business Mgmt']
+    },
+    categories: ['business','engineering','socialScience','arts'],
+    mtrStation: {
+      'zh-Hant': '紅磡站', 'zh-Hans': '红磡站',
+      en: 'Hung Hom Station'
+    },
+    mtrLineKey: 'tuen-ma',
+    website: 'https://www.polyu.edu.hk/',
+    color: '#9B1B30'
+  },
+  {
+    id: 'cityu',
+    name: {
+      'zh-Hant': '香港城市大學', 'zh-Hans': '香港城市大学',
+      en: 'City University of Hong Kong'
+    },
+    short: { 'zh-Hant': '城大', 'zh-Hans': '城大', en: 'CityU' },
+    lat: 22.3375, lng: 114.1730,
+    rankings: { qsWorld: 52, qsYear: 2027, change: 11, changeTextKey: 'up' },
+    strengths: {
+      'zh-Hant': ['數據科學', '材料科學', '法律', '創意媒體', '工商管理'],
+      'zh-Hans': ['数据科学', '材料科学', '法律', '创意媒体', '工商管理'],
+      en: ['Data Science', 'Materials Science', 'Law', 'Creative Media', 'Business Admin']
+    },
+    categories: ['engineering','science','law','media','business'],
+    mtrStation: {
+      'zh-Hant': '九龍塘站', 'zh-Hans': '九龙塘站',
+      en: 'Kowloon Tong Station'
+    },
+    mtrLineKey: 'kwun-tong',
+    website: 'https://www.cityu.edu.hk/',
+    color: '#8B0000'
+  },
+  {
+    id: 'hkbu',
+    name: {
+      'zh-Hant': '香港浸會大學', 'zh-Hans': '香港浸会大学',
+      en: 'Hong Kong Baptist University'
+    },
+    short: { 'zh-Hant': '浸大', 'zh-Hans': '浸大', en: 'HKBU' },
+    lat: 22.3388, lng: 114.1816,
+    rankings: { qsWorld: 216, qsYear: 2027, change: 28, changeTextKey: 'up' },
+    strengths: {
+      'zh-Hant': ['傳理學', '中醫藥', '視覺藝術', '翻譯', '社會工作'],
+      'zh-Hans': ['传理学', '中医药', '视觉艺术', '翻译', '社会工作'],
+      en: ['Communication', 'Chinese Medicine', 'Visual Arts', 'Translation', 'Social Work']
+    },
+    categories: ['media','medicine','arts','socialScience'],
+    mtrStation: {
+      'zh-Hant': '九龍塘站', 'zh-Hans': '九龙塘站',
+      en: 'Kowloon Tong Station'
+    },
+    mtrLineKey: 'kwun-tong',
+    website: 'https://www.hkbu.edu.hk/',
+    color: '#005B4B'
+  },
+  {
+    id: 'eduhk',
+    name: {
+      'zh-Hant': '香港教育大學', 'zh-Hans': '香港教育大学',
+      en: 'The Education University of Hong Kong'
+    },
+    short: { 'zh-Hant': '教大', 'zh-Hans': '教大', en: 'EdUHK' },
+    lat: 22.4670, lng: 114.1950,
+    rankings: { qsWorld: 406, qsYear: 2027, change: 124, changeTextKey: 'up' },
+    strengths: {
+      'zh-Hant': ['教育學', '心理學', '語言學', '幼兒教育', '特殊教育'],
+      'zh-Hans': ['教育学', '心理学', '语言学', '幼儿教育', '特殊教育'],
+      en: ['Education', 'Psychology', 'Linguistics', 'Early Childhood Ed.', 'Special Ed.']
+    },
+    categories: ['education','socialScience','arts'],
+    mtrStation: {
+      'zh-Hant': '太和站／大埔墟站', 'zh-Hans': '太和站／大埔墟站',
+      en: 'Tai Wo / Tai Po Market Station'
+    },
+    mtrLineKey: 'east-rail',
+    website: 'https://www.eduhk.hk/',
+    color: '#F9A825'
+  },
+  {
+    id: 'lu',
+    name: {
+      'zh-Hant': '嶺南大學', 'zh-Hans': '岭南大学',
+      en: 'Lingnan University'
+    },
+    short: { 'zh-Hant': '嶺大', 'zh-Hans': '岭大', en: 'LU' },
+    lat: 22.4100, lng: 113.9833,
+    rankings: { qsWorld: 581, qsYear: 2027, change: 120, changeTextKey: 'up' },
+    strengths: {
+      'zh-Hant': ['文學', '哲學', '經濟學', '歷史', '文化研究'],
+      'zh-Hans': ['文学', '哲学', '经济学', '历史', '文化研究'],
+      en: ['Literature', 'Philosophy', 'Economics', 'History', 'Cultural Studies']
+    },
+    categories: ['arts','socialScience','business'],
+    mtrStation: {
+      'zh-Hant': '兆康站', 'zh-Hans': '兆康站',
+      en: 'Siu Hong Station'
+    },
+    mtrLineKey: 'tuen-ma',
+    website: 'https://www.ln.edu.hk/',
+    color: '#D42029'
+  },
+  {
+    id: 'hkmu',
+    name: {
+      'zh-Hant': '香港都會大學', 'zh-Hans': '香港都会大学',
+      en: 'Hong Kong Metropolitan University'
+    },
+    short: { 'zh-Hant': '都大', 'zh-Hans': '都大', en: 'HKMU' },
+    lat: 22.3236, lng: 114.1790,
+    rankings: { qsWorld: null, qsYear: 2027, change: 0, changeTextKey: 'held', range: '781-790' },
+    strengths: {
+      'zh-Hant': ['護理學', '商業管理', '創意寫作', '資訊科技', '社會科學'],
+      'zh-Hans': ['护理学', '商业管理', '创意写作', '信息技术', '社会科学'],
+      en: ['Nursing', 'Business Mgmt', 'Creative Writing', 'Information Tech', 'Social Sciences']
+    },
+    categories: ['medicine','business','engineering','socialScience','arts'],
+    mtrStation: {
+      'zh-Hant': '何文田站', 'zh-Hans': '何文田站',
+      en: 'Ho Man Tin Station'
+    },
+    mtrLineKey: 'tuen-ma',
+    website: 'https://www.hkmu.edu.hk/',
+    color: '#2D5F7C'
+  },
+  {
+    id: 'syu',
+    name: {
+      'zh-Hant': '香港樹仁大學', 'zh-Hans': '香港树仁大学',
+      en: 'Hong Kong Shue Yan University'
+    },
+    short: { 'zh-Hant': '樹仁', 'zh-Hans': '树仁', en: 'SYU' },
+    lat: 22.2770, lng: 114.1920,
+    rankings: { qsWorld: null, qsYear: 2027, change: null, changeTextKey: 'new', range: '1001-1200' },
+    strengths: {
+      'zh-Hant': ['新聞傳播', '社會工作', '心理學', '會計', '中國語言文學'],
+      'zh-Hans': ['新闻传播', '社会工作', '心理学', '会计', '中国语言文学'],
+      en: ['Journalism & Comm.', 'Social Work', 'Psychology', 'Accounting', 'Chinese Literature']
+    },
+    categories: ['media','socialScience','arts','business'],
+    mtrStation: {
+      'zh-Hant': '天后站／炮台山站', 'zh-Hans': '天后站／炮台山站',
+      en: 'Tin Hau / Fortress Hill Station'
+    },
+    mtrLineKey: 'island',
+    website: 'https://www.hksyu.edu/',
+    color: '#1A5276'
+  }
+];
+
+// ============================================================
+// MTR LINES DATA (with multilingual names)
+// ============================================================
+const MTR_LINES = [
+  {
+    key: 'island',
+    name: { 'zh-Hant': '港島綫', 'zh-Hans': '港岛线', en: 'Island Line' },
+    nameFull: { 'zh-Hant': '港島綫 Island Line', 'zh-Hans': '港岛线 Island Line', en: 'Island Line' },
+    color: '#007DC5',
+    stations: [
+      { name: { 'zh-Hant':'香港大學','zh-Hans':'香港大学',en:'HKU' }, lat:22.2840,lng:114.1376 },
+      { name: { 'zh-Hant':'西營盤','zh-Hans':'西营盘',en:'Sai Ying Pun' }, lat:22.2855,lng:114.1428 },
+      { name: { 'zh-Hant':'上環','zh-Hans':'上环',en:'Sheung Wan' }, lat:22.2862,lng:114.1520 },
+      { name: { 'zh-Hant':'中環','zh-Hans':'中环',en:'Central' }, lat:22.2820,lng:114.1580 },
+      { name: { 'zh-Hant':'金鐘','zh-Hans':'金钟',en:'Admiralty' }, lat:22.2790,lng:114.1645 },
+      { name: { 'zh-Hant':'灣仔','zh-Hans':'湾仔',en:'Wan Chai' }, lat:22.2773,lng:114.1720 },
+      { name: { 'zh-Hant':'銅鑼灣','zh-Hans':'铜锣湾',en:'Causeway Bay' }, lat:22.2800,lng:114.1830 },
+    ],
+    path: [[22.2840,114.1376],[22.2855,114.1428],[22.2862,114.1520],[22.2820,114.1580],[22.2790,114.1645],[22.2773,114.1720],[22.2800,114.1830]]
+  },
+  {
+    key: 'east-rail',
+    name: { 'zh-Hant': '東鐵綫', 'zh-Hans': '东铁线', en: 'East Rail Line' },
+    nameFull: { 'zh-Hant': '東鐵綫 East Rail Line', 'zh-Hans': '东铁线 East Rail Line', en: 'East Rail Line' },
+    color: '#53B7E8',
+    stations: [
+      { name: { 'zh-Hant':'大學','zh-Hans':'大学',en:'University' }, lat:22.4140,lng:114.2100 },
+      { name: { 'zh-Hant':'大埔墟','zh-Hans':'大埔墟',en:'Tai Po Market' }, lat:22.4445,lng:114.1702 },
+      { name: { 'zh-Hant':'太和','zh-Hans':'太和',en:'Tai Wo' }, lat:22.4510,lng:114.1615 },
+      { name: { 'zh-Hant':'沙田','zh-Hans':'沙田',en:'Sha Tin' }, lat:22.3825,lng:114.1880 },
+      { name: { 'zh-Hant':'九龍塘','zh-Hans':'九龙塘',en:'Kowloon Tong' }, lat:22.3368,lng:114.1756 },
+      { name: { 'zh-Hant':'旺角東','zh-Hans':'旺角东',en:'Mong Kok East' }, lat:22.3220,lng:114.1720 },
+      { name: { 'zh-Hant':'紅磡','zh-Hans':'红磡',en:'Hung Hom' }, lat:22.3032,lng:114.1818 },
+      { name: { 'zh-Hant':'金鐘','zh-Hans':'金钟',en:'Admiralty' }, lat:22.2790,lng:114.1645 },
+    ],
+    path: [[22.4670,114.1950],[22.4445,114.1702],[22.4140,114.2100],[22.3825,114.1880],[22.3368,114.1756],[22.3220,114.1720],[22.3032,114.1818],[22.2790,114.1645]]
+  },
+  {
+    key: 'kwun-tong',
+    name: { 'zh-Hant': '觀塘綫', 'zh-Hans': '观塘线', en: 'Kwun Tong Line' },
+    nameFull: { 'zh-Hant': '觀塘綫 Kwun Tong Line', 'zh-Hans': '观塘线 Kwun Tong Line', en: 'Kwun Tong Line' },
+    color: '#00AB4E',
+    stations: [
+      { name: { 'zh-Hant':'九龍塘','zh-Hans':'九龙塘',en:'Kowloon Tong' }, lat:22.3368,lng:114.1756 },
+      { name: { 'zh-Hant':'樂富','zh-Hans':'乐富',en:'Lok Fu' }, lat:22.3379,lng:114.1871 },
+      { name: { 'zh-Hant':'黃大仙','zh-Hans':'黄大仙',en:'Wong Tai Sin' }, lat:22.3417,lng:114.1930 },
+      { name: { 'zh-Hant':'鑽石山','zh-Hans':'钻石山',en:'Diamond Hill' }, lat:22.3402,lng:114.2010 },
+      { name: { 'zh-Hant':'彩虹','zh-Hans':'彩虹',en:'Choi Hung' }, lat:22.3348,lng:114.2088 },
+      { name: { 'zh-Hant':'九龍灣','zh-Hans':'九龙湾',en:'Kowloon Bay' }, lat:22.3234,lng:114.2136 },
+      { name: { 'zh-Hant':'牛頭角','zh-Hans':'牛头角',en:'Ngau Tau Kok' }, lat:22.3155,lng:114.2160 },
+      { name: { 'zh-Hant':'觀塘','zh-Hans':'观塘',en:'Kwun Tong' }, lat:22.3125,lng:114.2260 },
+      { name: { 'zh-Hant':'油塘','zh-Hans':'油塘',en:'Yau Tong' }, lat:22.2983,lng:114.2375 },
+    ],
+    path: [[22.3368,114.1756],[22.3379,114.1871],[22.3417,114.1930],[22.3402,114.2010],[22.3348,114.2088],[22.3234,114.2136],[22.3155,114.2160],[22.3125,114.2260],[22.2983,114.2375]]
+  },
+  {
+    key: 'tsuen-wan',
+    name: { 'zh-Hant': '荃灣綫', 'zh-Hans': '荃湾线', en: 'Tsuen Wan Line' },
+    nameFull: { 'zh-Hant': '荃灣綫 Tsuen Wan Line', 'zh-Hans': '荃湾线 Tsuen Wan Line', en: 'Tsuen Wan Line' },
+    color: '#EE2B35',
+    stations: [
+      { name: { 'zh-Hant':'尖沙咀','zh-Hans':'尖沙咀',en:'Tsim Sha Tsui' }, lat:22.2975,lng:114.1720 },
+      { name: { 'zh-Hant':'佐敦','zh-Hans':'佐敦',en:'Jordan' }, lat:22.3048,lng:114.1715 },
+      { name: { 'zh-Hant':'油麻地','zh-Hans':'油麻地',en:'Yau Ma Tei' }, lat:22.3130,lng:114.1705 },
+      { name: { 'zh-Hant':'旺角','zh-Hans':'旺角',en:'Mong Kok' }, lat:22.3193,lng:114.1695 },
+      { name: { 'zh-Hant':'太子','zh-Hans':'太子',en:'Prince Edward' }, lat:22.3245,lng:114.1680 },
+      { name: { 'zh-Hant':'深水埗','zh-Hans':'深水埗',en:'Sham Shui Po' }, lat:22.3308,lng:114.1625 },
+      { name: { 'zh-Hant':'長沙灣','zh-Hans':'长沙湾',en:'Cheung Sha Wan' }, lat:22.3356,lng:114.1560 },
+      { name: { 'zh-Hant':'荔枝角','zh-Hans':'荔枝角',en:'Lai Chi Kok' }, lat:22.3371,lng:114.1481 },
+      { name: { 'zh-Hant':'美孚','zh-Hans':'美孚',en:'Mei Foo' }, lat:22.3384,lng:114.1378 },
+      { name: { 'zh-Hant':'荔景','zh-Hans':'荔景',en:'Lai King' }, lat:22.3480,lng:114.1275 },
+      { name: { 'zh-Hant':'葵芳','zh-Hans':'葵芳',en:'Kwai Fong' }, lat:22.3566,lng:114.1280 },
+      { name: { 'zh-Hant':'葵興','zh-Hans':'葵兴',en:'Kwai Hing' }, lat:22.3630,lng:114.1310 },
+      { name: { 'zh-Hant':'荃灣','zh-Hans':'荃湾',en:'Tsuen Wan' }, lat:22.3738,lng:114.1175 },
+    ],
+    path: [[22.2975,114.1720],[22.3048,114.1715],[22.3130,114.1705],[22.3193,114.1695],[22.3245,114.1680],[22.3308,114.1625],[22.3356,114.1560],[22.3371,114.1481],[22.3384,114.1378],[22.3480,114.1275],[22.3566,114.1280],[22.3630,114.1310],[22.3738,114.1175]]
+  },
+  {
+    key: 'tuen-ma',
+    name: { 'zh-Hant': '屯馬綫', 'zh-Hans': '屯马线', en: 'Tuen Ma Line' },
+    nameFull: { 'zh-Hant': '屯馬綫 Tuen Ma Line', 'zh-Hans': '屯马线 Tuen Ma Line', en: 'Tuen Ma Line' },
+    color: '#9B320C',
+    stations: [
+      { name: { 'zh-Hant':'屯門','zh-Hans':'屯门',en:'Tuen Mun' }, lat:22.3942,lng:113.9728 },
+      { name: { 'zh-Hant':'兆康','zh-Hans':'兆康',en:'Siu Hong' }, lat:22.4120,lng:113.9785 },
+      { name: { 'zh-Hant':'天水圍','zh-Hans':'天水围',en:'Tin Shui Wai' }, lat:22.4480,lng:114.0040 },
+      { name: { 'zh-Hant':'元朗','zh-Hans':'元朗',en:'Yuen Long' }, lat:22.4460,lng:114.0347 },
+      { name: { 'zh-Hant':'荃灣西','zh-Hans':'荃湾西',en:'Tsuen Wan West' }, lat:22.3682,lng:114.1096 },
+      { name: { 'zh-Hant':'美孚','zh-Hans':'美孚',en:'Mei Foo' }, lat:22.3384,lng:114.1378 },
+      { name: { 'zh-Hant':'南昌','zh-Hans':'南昌',en:'Nam Cheong' }, lat:22.3260,lng:114.1530 },
+      { name: { 'zh-Hant':'柯士甸','zh-Hans':'柯士甸',en:'Austin' }, lat:22.3047,lng:114.1666 },
+      { name: { 'zh-Hant':'尖東','zh-Hans':'尖东',en:'East Tsim Sha Tsui' }, lat:22.2950,lng:114.1738 },
+      { name: { 'zh-Hant':'紅磡','zh-Hans':'红磡',en:'Hung Hom' }, lat:22.3032,lng:114.1818 },
+      { name: { 'zh-Hant':'何文田','zh-Hans':'何文田',en:'Ho Man Tin' }, lat:22.3193,lng:114.1825 },
+      { name: { 'zh-Hant':'土瓜灣','zh-Hans':'土瓜湾',en:'To Kwa Wan' }, lat:22.3175,lng:114.1860 },
+      { name: { 'zh-Hant':'啟德','zh-Hans':'启德',en:'Kai Tak' }, lat:22.3305,lng:114.1985 },
+    ],
+    path: [[22.3942,113.9728],[22.4120,113.9785],[22.4480,114.0040],[22.4460,114.0347],[22.3682,114.1096],[22.3384,114.1378],[22.3260,114.1530],[22.3047,114.1666],[22.2950,114.1738],[22.3032,114.1818],[22.3193,114.1825],[22.3175,114.1860],[22.3305,114.1985]]
+  },
+  {
+    key: 'tko',
+    name: { 'zh-Hant': '將軍澳綫', 'zh-Hans': '将军澳线', en: 'Tseung Kwan O Line' },
+    nameFull: { 'zh-Hant': '將軍澳綫 TKO Line', 'zh-Hans': '将军澳线 TKO Line', en: 'Tseung Kwan O Line' },
+    color: '#7D499D',
+    stations: [
+      { name: { 'zh-Hant':'油塘','zh-Hans':'油塘',en:'Yau Tong' }, lat:22.2983,lng:114.2375 },
+      { name: { 'zh-Hant':'調景嶺','zh-Hans':'调景岭',en:'Tiu Keng Leng' }, lat:22.3048,lng:114.2520 },
+      { name: { 'zh-Hant':'將軍澳','zh-Hans':'将军澳',en:'Tseung Kwan O' }, lat:22.3133,lng:114.2595 },
+      { name: { 'zh-Hant':'坑口','zh-Hans':'坑口',en:'Hang Hau' }, lat:22.3156,lng:114.2645 },
+      { name: { 'zh-Hant':'寶琳','zh-Hans':'宝琳',en:'Po Lam' }, lat:22.3228,lng:114.2680 },
+    ],
+    path: [[22.2983,114.2375],[22.3048,114.2520],[22.3133,114.2595],[22.3156,114.2645],[22.3228,114.2680]]
+  }
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let activeFilter = 'all';
+let sortBy = 'rank';
+let sortAsc = true;
+let mapMarkers = {};
+let mtrLayers = {};
+
+// ============================================================
+// INIT MAP
+// ============================================================
+const map = L.map('map', {
+  center: [22.35, 114.15],
+  zoom: 11,
+  minZoom: 10,
+  maxZoom: 17,
+  zoomControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/">CARTO</a>',
+  subdomains: 'abcd',
+  maxZoom: 19
+}).addTo(map);
+
+// ============================================================
+// DRAW MTR LINES (drawn once, text updated on locale change)
+// ============================================================
+function drawMTRLines() {
+  // Remove old MTR layers
+  Object.values(mtrLayers).forEach(([poly, group]) => {
+    map.removeLayer(poly);
+    map.removeLayer(group);
+  });
+  mtrLayers = {};
+
+  MTR_LINES.forEach(line => {
+    const polyline = L.polyline(line.path, {
+      color: line.color,
+      weight: 3.5,
+      opacity: 0.55
+    }).addTo(map);
+
+    const stationGroup = L.layerGroup();
+    line.stations.forEach(st => {
+      const circle = L.circleMarker([st.lat, st.lng], {
+        radius: 4,
+        fillColor: line.color,
+        color: '#fff',
+        weight: 1.5,
+        fillOpacity: 0.9
+      });
+      circle.bindTooltip(st.name[currentLocale], {
+        direction: 'top',
+        offset: [0, -6]
+      });
+      stationGroup.addLayer(circle);
+    });
+    stationGroup.addTo(map);
+    mtrLayers[line.key] = [polyline, stationGroup];
+  });
+}
+
+// ============================================================
+// CREATE UNIVERSITY MARKERS (name-based, not letters)
+// ============================================================
+function createUniIcon(uni) {
+  const label = uni.short[currentLocale];
+  // Dynamic width based on label length
+  const len = label.length;
+  const w = len <= 2 ? 48 : (len <= 3 ? 56 : 72);
+
+  return L.divIcon({
+    className: 'custom-uni-marker',
+    html: `<div style="
+      padding:5px 10px; min-width:${w}px;
+      border-radius:18px;
+      background:${uni.color};
+      display:flex; align-items:center; justify-content:center;
+      color:#fff; font-weight:700; font-size:0.82rem;
+      box-shadow:0 3px 10px rgba(0,0,0,0.25);
+      border:2.5px solid #fff;
+      white-space:nowrap;
+      transition:transform 0.2s;
+    ">${label}</div>`,
+    iconSize: [w, 34],
+    iconAnchor: [w/2, 17],
+    popupAnchor: [0, -19]
+  });
+}
+
+function buildPopupContent(uni) {
+  const r = uni.rankings;
+  let rankDisplay;
+  if (r.qsWorld !== null) {
+    rankDisplay = `#${r.qsWorld}`;
+  } else if (r.range) {
+    rankDisplay = `#${r.range}`;
+  } else {
+    rankDisplay = t('unranked');
+  }
+
+  let changeHtml = '';
+  if (r.changeTextKey === 'new') {
+    changeHtml = `<span class="rank-change-up" style="color:#f5af19">🆕 ${t('firstTime')}</span>`;
+  } else if (r.changeTextKey === 'up' && r.change > 0) {
+    changeHtml = `<span class="rank-change-up">${t('up')}${r.change}</span>`;
+  } else if (r.changeTextKey === 'held') {
+    changeHtml = `<span style="color:#999;font-size:0.7rem;">(${t('held')})</span>`;
+  }
+
+  return `
+    <div class="popup-card">
+      <div class="pc-header">
+        <div class="pc-badge" style="background:${uni.color}">${uni.short[currentLocale]}</div>
+        <div>
+          <div class="pc-name-zh">${uni.name[currentLocale]}</div>
+          <div class="pc-name-en">${uni.name.en}</div>
+        </div>
+      </div>
+      <div class="pc-row">
+        <i class="fa-solid fa-trophy"></i>
+        <span>${t('worldRank')}: <b>${rankDisplay}</b> ${changeHtml}</span>
+      </div>
+      <div class="pc-row">
+        <i class="fa-solid fa-train-subway"></i>
+        <span>${uni.mtrStation[currentLocale]}</span>
+      </div>
+      <div class="pc-row">
+        <i class="fa-solid fa-star"></i>
+        <span>${t('strengths')}:</span>
+      </div>
+      <div class="pc-strengths">
+        ${uni.strengths[currentLocale].map(s => `<span class="pc-tag">${s}</span>`).join('')}
+      </div>
+      <a class="pc-link" href="${uni.website}" target="_blank" rel="noopener">
+        <i class="fa-solid fa-arrow-up-right-from-square"></i> ${t('visitWebsite')}
+      </a>
+    </div>`;
+}
+
+function rebuildAllMarkers() {
+  // Remove old markers
+  Object.values(mapMarkers).forEach(m => map.removeLayer(m));
+  mapMarkers = {};
+
+  UNIVERSITIES.forEach(uni => {
+    const marker = L.marker([uni.lat, uni.lng], {
+      icon: createUniIcon(uni),
+      zIndexOffset: 1000
+    }).addTo(map);
+
+    marker.bindPopup(buildPopupContent(uni), {
+      maxWidth: 300,
+      className: 'uni-popup'
+    });
+
+    marker.on('mouseover', function() { this.setZIndexOffset(2000); });
+    marker.on('mouseout', function() { this.setZIndexOffset(1000); });
+
+    mapMarkers[uni.id] = marker;
+  });
+
+  // Re-apply filter
+  applyFilterVisuals();
+}
+
+// ============================================================
+// RANKING HELPERS
+// ============================================================
+function getRankSortVal(uni) {
+  const r = uni.rankings;
+  if (r.qsWorld !== null) return r.qsWorld;
+  if (r.range) {
+    const m = r.range.match(/^(\d+)/);
+    return m ? parseInt(m[1]) : 9999;
+  }
+  return 9999;
+}
+
+function getChangeSortVal(uni) {
+  const c = uni.rankings.change;
+  if (c === null) return -9999; // new entries at bottom
+  return c;
+}
+
+// ============================================================
+// RENDER SIDEBAR
+// ============================================================
+function renderRankingTable() {
+  const tbody = document.querySelector('#ranking-table tbody');
+  const sorted = [...UNIVERSITIES].sort((a, b) => {
+    let va, vb;
+    if (sortBy === 'rank') { va = getRankSortVal(a); vb = getRankSortVal(b); }
+    else if (sortBy === 'name') { va = a.name[currentLocale]; vb = b.name[currentLocale]; }
+    else if (sortBy === 'change') { va = getChangeSortVal(a); vb = getChangeSortVal(b); }
+    if (va < vb) return sortAsc ? -1 : 1;
+    if (va > vb) return sortAsc ? 1 : -1;
+    return 0;
+  });
+
+  tbody.innerHTML = sorted.map(uni => {
+    const r = uni.rankings;
+    let rankText;
+    if (r.qsWorld !== null) rankText = `#${r.qsWorld}`;
+    else if (r.range) rankText = `#${r.range}`;
+    else rankText = '-';
+
+    let rankClass = 'rank-other';
+    const rv = r.qsWorld;
+    if (rv !== null) {
+      if (rv <= 10) rankClass = 'rank-top10';
+      else if (rv <= 50) rankClass = 'rank-top50';
+      else if (rv <= 100) rankClass = 'rank-top100';
+      else if (rv <= 300) rankClass = 'rank-top300';
+      else if (rv <= 600) rankClass = 'rank-top600';
+    }
+
+    let changeStr = '';
+    if (r.changeTextKey === 'new') changeStr = '🆕';
+    else if (r.changeTextKey === 'up') changeStr = `${t('up')}${r.change}`;
+    else if (r.changeTextKey === 'held') changeStr = t('held');
+    else changeStr = '-';
+
+    const isDimmed = (activeFilter !== 'all' && !uni.categories.includes(activeFilter));
+
+    return `
+      <tr data-uni="${uni.id}" style="${isDimmed ? 'opacity:0.35' : ''}">
+        <td><span class="rank-badge ${rankClass}">${rankText}</span></td>
+        <td>
+          <div class="uni-name-cell">
+            <span class="uni-dot" style="background:${uni.color}"></span>
+            ${uni.name[currentLocale]}
+          </div>
+        </td>
+        <td style="font-size:0.72rem;color:#999">${changeStr}</td>
+      </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('tr').forEach(row => {
+    row.addEventListener('click', () => flyToUniversity(row.dataset.uni));
+  });
+}
+
+function renderUniList() {
+  const list = document.getElementById('uni-list');
+  const sorted = [...UNIVERSITIES].sort((a, b) => getRankSortVal(a) - getRankSortVal(b));
+
+  list.innerHTML = sorted.map(uni => {
+    const r = uni.rankings;
+    let rankStr;
+    if (r.qsWorld !== null) rankStr = `QS #${r.qsWorld}`;
+    else if (r.range) rankStr = `QS #${r.range}`;
+    else rankStr = t('unranked');
+
+    const isDimmed = (activeFilter !== 'all' && !uni.categories.includes(activeFilter));
+    return `
+      <li data-uni="${uni.id}" class="${isDimmed ? 'dimmed' : ''}">
+        <span class="uni-color" style="background:${uni.color}"></span>
+        <div class="uni-info">
+          <div class="zh">${uni.name[currentLocale]} <span style="font-weight:400;font-size:0.68rem;color:${uni.color}">${uni.short[currentLocale]}</span></div>
+          <div class="en">${uni.name.en}</div>
+        </div>
+        <div class="uni-rank">${rankStr}</div>
+      </li>`;
+  }).join('');
+
+  list.querySelectorAll('li').forEach(li => {
+    li.addEventListener('click', () => flyToUniversity(li.dataset.uni));
+  });
+}
+
+function renderFilterChips() {
+  const container = document.getElementById('filter-chips');
+  const cats = I18N[currentLocale].categories;
+  container.innerHTML = cats.map(c => {
+    const active = (c === 'all' && activeFilter === 'all') || (c === activeFilter);
+    return `<span class="filter-chip${active ? ' active' : ''}" data-filter="${c}">${t(c)}</span>`;
+  }).join('');
+}
+
+function renderLegend() {
+  const legend = document.getElementById('legend-list');
+  legend.innerHTML = MTR_LINES.map(l => `
+    <li class="legend-item">
+      <span class="legend-line" style="background:${l.color}"></span>
+      ${l.nameFull[currentLocale]}
+    </li>`).join('');
+}
+
+function updateStaticText() {
+  document.getElementById('s-title').textContent = t('title');
+  document.getElementById('s-subtitle').textContent = t('subtitle');
+  document.getElementById('s-rank-title').textContent = t('rankTitle');
+  document.getElementById('s-filter-title').textContent = t('filterTitle');
+  document.getElementById('s-list-title').textContent = t('listTitle');
+  document.getElementById('s-legend-title').textContent = t('legendTitle');
+  document.getElementById('s-th-rank').textContent = t('thRank');
+  document.getElementById('s-th-name').textContent = t('thName');
+  document.getElementById('s-th-change').textContent = t('thChange');
+  document.title = t('title');
+}
+
+// ============================================================
+// FLY TO UNIVERSITY
+// ============================================================
+function flyToUniversity(uniId) {
+  const uni = UNIVERSITIES.find(u => u.id === uniId);
+  if (!uni) return;
+
+  map.flyTo([uni.lat, uni.lng], 15, { duration: 1.5 });
+
+  setTimeout(() => {
+    const marker = mapMarkers[uniId];
+    if (marker) marker.openPopup();
+  }, 1600);
+
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.remove('open');
+  }
+}
+
+// ============================================================
+// FILTER LOGIC
+// ============================================================
+function applyFilterVisuals() {
+  UNIVERSITIES.forEach(uni => {
+    const marker = mapMarkers[uni.id];
+    if (!marker) return;
+    const match = (activeFilter === 'all' || uni.categories.includes(activeFilter));
+    const el = marker.getElement();
+    if (el) {
+      el.style.opacity = match ? '1' : '0.3';
+      el.style.filter = match ? 'none' : 'grayscale(100%)';
+    }
+  });
+}
+
+function applyFilter(filterKey) {
+  activeFilter = filterKey;
+  renderFilterChips();
+  applyFilterVisuals();
+  renderRankingTable();
+  renderUniList();
+}
+
+// ============================================================
+// LANGUAGE SWITCHING
+// ============================================================
+function switchLanguage(locale) {
+  if (locale === currentLocale) return;
+  currentLocale = locale;
+  localStorage.setItem('hk-uni-map-locale', locale);
+
+  // Update lang buttons
+  document.querySelectorAll('.lang-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === locale);
+  });
+
+  // Update HTML lang attr
+  document.documentElement.lang = locale;
+
+  // Rebuild everything
+  updateStaticText();
+  renderFilterChips();
+  renderRankingTable();
+  renderUniList();
+  renderLegend();
+  drawMTRLines();
+  rebuildAllMarkers();
+}
+
+// ============================================================
+// EVENT BINDINGS
+// ============================================================
+// Language switcher
+document.getElementById('lang-switcher').addEventListener('click', (e) => {
+  const btn = e.target.closest('.lang-btn');
+  if (!btn) return;
+  switchLanguage(btn.dataset.lang);
+});
+
+// Filter chips
+document.getElementById('filter-chips').addEventListener('click', (e) => {
+  const chip = e.target.closest('.filter-chip');
+  if (!chip) return;
+  applyFilter(chip.dataset.filter);
+});
+
+// Ranking table sort
+document.querySelector('#ranking-table thead').addEventListener('click', (e) => {
+  const th = e.target.closest('th');
+  if (!th) return;
+  const col = th.dataset.sort;
+  if (sortBy === col) { sortAsc = !sortAsc; }
+  else { sortBy = col; sortAsc = true; }
+  document.querySelectorAll('#ranking-table th').forEach(h => h.classList.remove('active'));
+  th.classList.add('active');
+  renderRankingTable();
+});
+
+// Sidebar toggle (mobile)
+document.getElementById('sidebar-toggle').addEventListener('click', () => {
+  document.getElementById('sidebar').classList.toggle('open');
+});
+
+// Initialize sort header
+document.querySelector('#ranking-table th[data-sort="rank"]').classList.add('active');
+
+// Responsive
+function handleResize() {
+  const sidebar = document.getElementById('sidebar');
+  if (window.innerWidth <= 768) {
+    sidebar.classList.remove('open');
+  }
+}
+window.addEventListener('resize', handleResize);
+handleResize();
+
+// ============================================================
+// INITIAL RENDER
+// ============================================================
+updateStaticText();
+renderFilterChips();
+renderRankingTable();
+renderUniList();
+renderLegend();
+drawMTRLines();
+rebuildAllMarkers();
+
+// Set initial active lang button
+document.querySelectorAll('.lang-btn').forEach(btn => {
+  btn.classList.toggle('active', btn.dataset.lang === currentLocale);
+});
+
+console.log('🎓 香港碩士院校選擇地圖 v2 — QS 2027');
+console.log('   - 10 所院校 (含樹仁大學)');
+console.log('   - 6 條港鐵路線');
+console.log('   - QS 2027 最新排名');
+console.log('   - 三語切換: English / 繁體中文 / 简体中文');
+console.log('   - 地圖標記顯示院校名稱');
+</script>
+
+</body>
+</html>
